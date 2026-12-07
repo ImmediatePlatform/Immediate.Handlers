@@ -19,10 +19,12 @@ internal static class ITypeSymbolExtensions
 
 		public BehaviorConstraintInfo? GetBehaviorConstraintInfo()
 		{
-			var constraints = GetBaseConstraints(typeSymbol.OriginalDefinition);
+			var originalDefinition = typeSymbol.OriginalDefinition;
+			if (GetBaseConstraints(originalDefinition) is not { } constraints)
+				return null;
 
-			var requestConstraints = constraints?.Find(c => c.Item1 == 1).Item2;
-			var responseConstraints = constraints?.Find(c => c.Item1 == 2).Item2;
+			var requestConstraints = constraints.Find(c => c.Item1 == 1).Item2;
+			var responseConstraints = constraints.Find(c => c.Item1 == 2).Item2;
 
 			if (requestConstraints is null || responseConstraints is null)
 				return null;
@@ -31,6 +33,7 @@ internal static class ITypeSymbolExtensions
 			{
 				RequestConstraints = requestConstraints,
 				ResponseConstraints = responseConstraints,
+				UnmappedTypeParameters = [.. originalDefinition.TypeParameters.Where(p => constraints[p.Ordinal].Item1 is 0)],
 			};
 
 			static List<(int, ConstraintInfo)>? GetBaseConstraints(INamedTypeSymbol typeSymbol)
@@ -61,22 +64,13 @@ internal static class ITypeSymbolExtensions
 				foreach (var parameter in typeSymbol.TypeParameters)
 				{
 					var index = baseType.TypeArguments.IndexOf(parameter);
-					if (index < 0)
+					if (index < 0 || baseConstraints[index].Item1 is 0)
 					{
-						// don't care about constraints. fail if not resolved
-						// otherwise, compiler will handle for us
 						constraints.Add((0, ConstraintInfo.Empty));
 						continue;
 					}
 
 					var (name, constraint) = baseConstraints[index];
-					if (name is 0)
-					{
-						// don't care about constraints. fail if not resolved
-						// otherwise, compiler will handle for us
-						constraints.Add((0, ConstraintInfo.Empty));
-						continue;
-					}
 
 					var constraintTypes = (constraint.TypeConstraints, parameter.ConstraintTypes) switch
 					{

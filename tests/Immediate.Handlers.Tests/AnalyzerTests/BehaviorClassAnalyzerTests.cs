@@ -1,4 +1,5 @@
 using Immediate.Handlers.Analyzers;
+using Microsoft.CodeAnalysis.Testing;
 
 namespace Immediate.Handlers.Tests.AnalyzerTests;
 
@@ -48,6 +49,77 @@ public sealed class BehaviorClassAnalyzerTests
 			}
 			"""
 	).RunAsync(TestContext.Current.CancellationToken);
+
+	[Theory]
+	[InlineData("Behavior<TRequest, IFoo>")]
+	[InlineData("BaseBehavior<TRequest, IFoo, TResponse>")]
+	public async Task UnmappedTypeParameter_Alerts(string baseType)
+	{
+		var test = AnalyzerTestHelpers.CreateAnalyzerTest<BehaviorsClassAnalyzer>(
+			$$"""
+			using System.Threading;
+			using System.Threading.Tasks;
+			using Immediate.Handlers.Shared;
+
+			public interface IFoo;
+
+			public abstract class BaseBehavior<TRequest, TResponse, TAdditional> : Behavior<TRequest, TResponse>;
+
+			public sealed class FooBehavior<TRequest, {|#0:TResponse|}> : {{baseType}}
+				where TResponse : IFoo
+			{
+				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken cancellationToken) =>
+					Next(request, cancellationToken);
+			}
+			"""
+		);
+
+		test.ExpectedDiagnostics.Add(
+			new DiagnosticResult(BehaviorsClassAnalyzer.BehaviorClassUsesInvalidConstraints)
+				.WithLocation(0)
+				.WithArguments("FooBehavior<TRequest, TResponse>", "TResponse", "must map directly to the request or response type")
+		);
+
+		await test.RunAsync(TestContext.Current.CancellationToken);
+	}
+
+	[Fact]
+	public async Task SingleTypeParameterWithFixedResponse_DoesNotAlert() =>
+		await AnalyzerTestHelpers.CreateAnalyzerTest<BehaviorsClassAnalyzer>(
+			"""
+			using System.Threading;
+			using System.Threading.Tasks;
+			using Immediate.Handlers.Shared;
+
+			public interface IFoo;
+
+			public sealed class FooBehavior<TRequest> : Behavior<TRequest, IFoo>
+			{
+				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken cancellationToken) =>
+					Next(request, cancellationToken);
+			}
+			"""
+		).RunAsync(TestContext.Current.CancellationToken);
+
+	[Fact]
+	public async Task FixedAdditionalParameterOnAbstractBase_DoesNotAlert() =>
+		await AnalyzerTestHelpers.CreateAnalyzerTest<BehaviorsClassAnalyzer>(
+			"""
+			using System.Threading;
+			using System.Threading.Tasks;
+			using Immediate.Handlers.Shared;
+
+			public interface IFoo;
+
+			public abstract class BaseBehavior<TRequest, TResponse, TAdditional> : Behavior<TRequest, TResponse>;
+
+			public sealed class FooBehavior<TRequest> : BaseBehavior<TRequest, IFoo, int>
+			{
+				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken cancellationToken) =>
+					Next(request, cancellationToken);
+			}
+			"""
+		).RunAsync(TestContext.Current.CancellationToken);
 
 	[Fact]
 	public async Task ValidClassConstraint_DoesNotAlert() =>
