@@ -7,6 +7,8 @@ namespace Immediate.Handlers.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class BehaviorsClassAnalyzer : DiagnosticAnalyzer
 {
+	internal const string UnmappedTypeParameterReason = "must map directly to the request or response type";
+
 	public static readonly DiagnosticDescriptor BehaviorClassUsesInvalidConstraints =
 		new(
 			id: DiagnosticIds.IHR0021BehaviorClassUsesInvalidConstraints,
@@ -60,7 +62,7 @@ public sealed class BehaviorsClassAnalyzer : DiagnosticAnalyzer
 			string reason;
 			if (unmappedTypeParameters.Contains(typeParameter, SymbolEqualityComparer.Default))
 			{
-				reason = "must map directly to the request or response type";
+				reason = UnmappedTypeParameterReason;
 			}
 			else if (typeParameter.HasConstructorConstraint
 				|| typeParameter.HasUnmanagedTypeConstraint

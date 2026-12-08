@@ -101,19 +101,21 @@ public sealed class BehaviorClassAnalyzerTests
 			"""
 		).RunAsync(TestContext.Current.CancellationToken);
 
-	[Fact]
-	public async Task FixedAdditionalParameterOnAbstractBase_DoesNotAlert() =>
+	[Theory]
+	[InlineData("int")]
+	[InlineData("TRequest")]
+	public async Task AdditionalParameterOnAbstractBase_DoesNotAlert(string additionalType) =>
 		await AnalyzerTestHelpers.CreateAnalyzerTest<BehaviorsClassAnalyzer>(
-			"""
+			$$"""
 			using System.Threading;
 			using System.Threading.Tasks;
 			using Immediate.Handlers.Shared;
 
 			public interface IFoo;
 
-			public abstract class BaseBehavior<TRequest, TResponse, TAdditional> : Behavior<TRequest, TResponse>;
+			public abstract class BaseBehavior<TAdditional, TRequest, TResponse> : Behavior<TRequest, TResponse>;
 
-			public sealed class FooBehavior<TRequest> : BaseBehavior<TRequest, IFoo, int>
+			public sealed class FooBehavior<TRequest> : BaseBehavior<{{additionalType}}, TRequest, IFoo>
 			{
 				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken cancellationToken) =>
 					Next(request, cancellationToken);

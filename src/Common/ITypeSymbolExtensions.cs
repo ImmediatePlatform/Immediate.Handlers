@@ -59,12 +59,20 @@ internal static class ITypeSymbolExtensions
 					return null;
 
 				var constraints = new List<(int, ConstraintInfo)>();
+				var baseArguments = baseType.TypeArguments;
 
 				// load all type parameters
 				foreach (var parameter in typeSymbol.TypeParameters)
 				{
-					var index = baseType.TypeArguments.IndexOf(parameter);
-					if (index < 0 || baseConstraints[index].Item1 is 0)
+					// A parameter can appear in both mapped and unmapped base slots.
+					var index = 0;
+					while (index < baseArguments.Length
+						&& (baseConstraints[index].Item1 is 0 || !SymbolEqualityComparer.Default.Equals(baseArguments[index], parameter)))
+					{
+						index++;
+					}
+
+					if (index == baseArguments.Length)
 					{
 						constraints.Add((0, ConstraintInfo.Empty));
 						continue;

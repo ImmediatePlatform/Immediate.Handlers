@@ -293,7 +293,9 @@ public sealed class InvalidBehaviorsTests
 				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken token) => Next(request, token);
 			}
 
-			public sealed class FixedResponseBehavior<TRequest> : Behavior<TRequest, IFoo>
+			public abstract class FixedResponseBehaviorBase<TAdditional, TRequest> : Behavior<TRequest, IFoo>;
+
+			public sealed class FixedResponseBehavior<TRequest> : FixedResponseBehaviorBase<TRequest, TRequest>
 			{
 				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken token) => Next(request, token);
 			}

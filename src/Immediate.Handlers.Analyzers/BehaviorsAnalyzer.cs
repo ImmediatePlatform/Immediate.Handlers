@@ -64,6 +64,7 @@ public sealed class BehaviorsAnalyzer : DiagnosticAnalyzer
 			BehaviorsMustHaveTwoGenericParameters,
 			BehaviorsMustUseUnboundGenerics,
 			BehaviorsMustNotBeAbstract,
+			BehaviorsClassAnalyzer.BehaviorClassUsesInvalidConstraints,
 		]);
 
 	public override void Initialize(AnalysisContext context)
@@ -171,6 +172,30 @@ public sealed class BehaviorsAnalyzer : DiagnosticAnalyzer
 						BehaviorsMustUseUnboundGenerics,
 						location,
 						originalDefinition.Name)
+				);
+				continue;
+			}
+
+			// Behaviors in this compilation are checked at their declarations.
+			if (originalDefinition.IsAbstract
+				|| originalDefinition.TypeParameters.Length > 2
+				|| SymbolEqualityComparer.Default.Equals(originalDefinition.ContainingAssembly, context.Compilation.Assembly)
+				|| originalDefinition.GetBehaviorConstraintInfo() is not { UnmappedTypeParameters: { Count: > 0 } unmappedParameters })
+			{
+				continue;
+			}
+
+			var behaviorName = originalDefinition.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
+			foreach (var parameter in unmappedParameters)
+			{
+				context.ReportDiagnostic(
+					Diagnostic.Create(
+						BehaviorsClassAnalyzer.BehaviorClassUsesInvalidConstraints,
+						location,
+						behaviorName,
+						parameter.Name,
+						BehaviorsClassAnalyzer.UnmappedTypeParameterReason
+					)
 				);
 			}
 		}
