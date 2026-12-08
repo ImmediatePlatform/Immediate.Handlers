@@ -26,7 +26,7 @@ public sealed partial class ImmediateHandlersGenerator
 			context.CancellationToken.ThrowIfCancellationRequested();
 			var response = handler.ResponseType ?? new GenericType { Name = "global::System.ValueTuple", Implements = [] };
 			var effectiveBehaviors = handler.OverrideBehaviors?.AsEnumerable() ?? assemblyBehaviors.AsEnumerable();
-			var aborted = effectiveBehaviors.Any(b => b.Behavior is null);
+			var aborted = effectiveBehaviors.Any(b => b.BlocksGeneration);
 
 			Line("");
 			Line($"Handler: {handler.DisplayName}");

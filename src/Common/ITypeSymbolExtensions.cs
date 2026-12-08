@@ -19,10 +19,12 @@ internal static class ITypeSymbolExtensions
 
 		public BehaviorConstraintInfo? GetBehaviorConstraintInfo()
 		{
-			var constraints = GetBaseConstraints(typeSymbol.OriginalDefinition);
+			var originalDefinition = typeSymbol.OriginalDefinition;
+			if (GetBaseConstraints(originalDefinition) is not { } constraints)
+				return null;
 
-			var requestConstraints = constraints?.Find(c => c.Item1 == 1).Item2;
-			var responseConstraints = constraints?.Find(c => c.Item1 == 2).Item2;
+			var requestConstraints = constraints.Find(c => c.Item1 == 1).Item2;
+			var responseConstraints = constraints.Find(c => c.Item1 == 2).Item2;
 
 			if (requestConstraints is null || responseConstraints is null)
 				return null;
@@ -31,6 +33,7 @@ internal static class ITypeSymbolExtensions
 			{
 				RequestConstraints = requestConstraints,
 				ResponseConstraints = responseConstraints,
+				UnmappedTypeParameters = [.. originalDefinition.TypeParameters.Where(p => constraints[p.Ordinal].Item1 is 0)],
 			};
 
 			static List<(int, ConstraintInfo)>? GetBaseConstraints(INamedTypeSymbol typeSymbol)
@@ -56,27 +59,26 @@ internal static class ITypeSymbolExtensions
 					return null;
 
 				var constraints = new List<(int, ConstraintInfo)>();
+				var baseArguments = baseType.TypeArguments;
 
 				// load all type parameters
 				foreach (var parameter in typeSymbol.TypeParameters)
 				{
-					var index = baseType.TypeArguments.IndexOf(parameter);
-					if (index < 0)
+					// A parameter can appear in both mapped and unmapped base slots.
+					var index = 0;
+					while (index < baseArguments.Length
+						&& (baseConstraints[index].Item1 is 0 || !SymbolEqualityComparer.Default.Equals(baseArguments[index], parameter)))
 					{
-						// don't care about constraints. fail if not resolved
-						// otherwise, compiler will handle for us
+						index++;
+					}
+
+					if (index == baseArguments.Length)
+					{
 						constraints.Add((0, ConstraintInfo.Empty));
 						continue;
 					}
 
 					var (name, constraint) = baseConstraints[index];
-					if (name is 0)
-					{
-						// don't care about constraints. fail if not resolved
-						// otherwise, compiler will handle for us
-						constraints.Add((0, ConstraintInfo.Empty));
-						continue;
-					}
 
 					var constraintTypes = (constraint.TypeConstraints, parameter.ConstraintTypes) switch
 					{

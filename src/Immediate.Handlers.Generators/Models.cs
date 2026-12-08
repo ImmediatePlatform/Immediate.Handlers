@@ -27,6 +27,9 @@ public sealed record BehaviorRegistration
 	public required string Declaration { get; init; }
 	public required Behavior? Behavior { get; init; }
 	public string? Error { get; init; }
+	public bool IsExcluded { get; init; }
+
+	public bool BlocksGeneration => Behavior is null && !IsExcluded;
 }
 
 [ExcludeFromCodeCoverage]

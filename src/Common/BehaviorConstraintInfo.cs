@@ -8,6 +8,7 @@ public sealed record BehaviorConstraintInfo
 {
 	public required ConstraintInfo? RequestConstraints { get; init; }
 	public required ConstraintInfo? ResponseConstraints { get; init; }
+	internal IReadOnlyList<ITypeParameterSymbol> UnmappedTypeParameters { get; init; } = [];
 }
 
 public sealed record ConstraintInfo

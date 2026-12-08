@@ -256,4 +256,77 @@ public sealed class InvalidBehaviorsTests
 
 		_ = await Utility.VerifyIgnoreCommonFile(result);
 	}
+
+	[Fact]
+	public async Task UnmappedBehaviorTypeParameterShouldBeExcluded()
+	{
+		var result = GeneratorTestHelper.RunGenerator(
+			"""
+			using System.Threading;
+			using System.Threading.Tasks;
+			using Dummy;
+			using Immediate.Handlers.Shared;
+
+			[assembly: Behaviors(
+				typeof(UnmappedBehavior<,>),
+				typeof(DefaultBehavior<>)
+			)]
+
+			namespace Dummy;
+
+			public interface IFoo;
+			public sealed record FooResponse : IFoo;
+
+			[Handler]
+			public static partial class DefaultHandler
+			{
+				public sealed record Query;
+
+				private static ValueTask<IFoo> HandleAsync(Query query, CancellationToken token) => new(new FooResponse());
+			}
+
+			[Handler]
+			[Behaviors(
+				typeof(UnmappedBehavior<,>),
+				typeof(FixedResponseBehavior<>)
+			)]
+			public static partial class OverrideHandler
+			{
+				public sealed record Query;
+
+				private static ValueTask<IFoo> HandleAsync(Query query, CancellationToken token) => new(new FooResponse());
+			}
+
+			public sealed class UnmappedBehavior<TRequest, TResponse> : Behavior<TRequest, IFoo> where TResponse : IFoo
+			{
+				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken token) => Next(request, token);
+			}
+
+			public sealed class DefaultBehavior<TRequest> : Behavior<TRequest, IFoo>
+			{
+				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken token) => Next(request, token);
+			}
+
+			public abstract class FixedResponseBehaviorBase<TAdditional, TRequest> : Behavior<TRequest, IFoo>;
+
+			public sealed class FixedResponseBehavior<TRequest> : FixedResponseBehaviorBase<TRequest, TRequest>
+			{
+				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken token) => Next(request, token);
+			}
+			""",
+			new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["build_property.ImmediateHandlers_GenerateDebugFile"] = "true" }
+		);
+
+		Assert.Equal(
+			[
+				"Immediate.Handlers.Generators/Immediate.Handlers.Generators.ImmediateHandlersGenerator/Debug.g.cs",
+				"Immediate.Handlers.Generators/Immediate.Handlers.Generators.ImmediateHandlersGenerator/IH.Dummy.DefaultHandler.g.cs",
+				"Immediate.Handlers.Generators/Immediate.Handlers.Generators.ImmediateHandlersGenerator/IH.Dummy.OverrideHandler.g.cs",
+				"Immediate.Handlers.Generators/Immediate.Handlers.Generators.ImmediateHandlersGenerator/IH.ServiceCollectionExtensions.g.cs",
+			],
+			result.GeneratedTrees.Select(t => t.FilePath.Replace('\\', '/'))
+		);
+
+		_ = await Utility.VerifyIgnoreCommonFile(result);
+	}
 }

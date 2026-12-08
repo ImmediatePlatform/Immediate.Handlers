@@ -51,7 +51,7 @@ public sealed partial class ImmediateHandlersGenerator : IIncrementalGenerator
 			.WhereNotNull();
 
 		var handlers = parsedHandlers
-			.Where(h => h.DisplayName is { } && !(h.OverrideBehaviors?.Any(b => b.Behavior is null) ?? false))
+			.Where(h => h.DisplayName is { } && !(h.OverrideBehaviors?.Any(b => b.BlocksGeneration) ?? false))
 			.WithTrackingName("Handlers");
 
 		var handlerNodes = handlers
@@ -172,6 +172,7 @@ public sealed partial class ImmediateHandlersGenerator : IIncrementalGenerator
 		// Only include behaviors that match the handler's streaming type.
 		// Null behaviors (invalid/unparseable) are kept to trigger generation abort downstream.
 		var filteredBehaviors = behaviorSource
+			.Where(b => !b.IsExcluded)
 			.Select(b => b.Behavior)
 			.Where(b => b is null || b.IsStreaming == handler.IsStreaming);
 
