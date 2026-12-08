@@ -54,12 +54,13 @@ internal static class TransformBehaviors
 			)
 		) ?? typeName;
 
-		BehaviorRegistration Invalid(string reason) => new()
+		BehaviorRegistration Invalid(string reason, bool isExcluded = false) => new()
 		{
 			TypeName = typeName,
 			Declaration = declaration,
 			Behavior = null,
 			Error = reason,
+			IsExcluded = isExcluded,
 		};
 
 		if (symbol is null)
@@ -81,6 +82,9 @@ internal static class TransformBehaviors
 		var constraintInfo = symbol.GetBehaviorConstraintInfo();
 		if (constraintInfo is not { RequestConstraints: { }, ResponseConstraints: { } })
 			return Invalid("Request and response constraints could not be resolved.");
+
+		if (constraintInfo.UnmappedTypeParameters.Count > 0)
+			return Invalid("Each behavior type parameter must map directly to the request or response type.", isExcluded: true);
 
 		cancellationToken.ThrowIfCancellationRequested();
 		return new()
