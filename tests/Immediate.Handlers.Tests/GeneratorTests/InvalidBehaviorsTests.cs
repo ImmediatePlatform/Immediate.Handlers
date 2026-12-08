@@ -257,22 +257,20 @@ public sealed class InvalidBehaviorsTests
 		_ = await Utility.VerifyIgnoreCommonFile(result);
 	}
 
-	[Theory]
-	[InlineData(true)]
-	[InlineData(false)]
-	public void UnmappedBehaviorTypeParameterShouldBeExcluded(bool assemblyLevel)
+	[Fact]
+	public async Task UnmappedBehaviorTypeParameterShouldBeExcluded()
 	{
-		const string Registrations = "Behaviors(typeof(UnmappedBehavior<,>), typeof(FixedResponseBehavior<>))";
-		var assemblyAttribute = assemblyLevel ? $"[assembly: {Registrations}]" : "";
-		var handlerAttribute = assemblyLevel ? "" : $"[{Registrations}]";
 		var result = GeneratorTestHelper.RunGenerator(
-			$$"""
+			"""
 			using System.Threading;
 			using System.Threading.Tasks;
 			using Dummy;
 			using Immediate.Handlers.Shared;
 
-			{{assemblyAttribute}}
+			[assembly: Behaviors(
+				typeof(UnmappedBehavior<,>),
+				typeof(DefaultBehavior<>)
+			)]
 
 			namespace Dummy;
 
@@ -280,15 +278,31 @@ public sealed class InvalidBehaviorsTests
 			public sealed record FooResponse : IFoo;
 
 			[Handler]
-			{{handlerAttribute}}
-			public static partial class QueryHandler
+			public static partial class DefaultHandler
 			{
 				public sealed record Query;
 
-				private static ValueTask<IFoo> Handle(Query query, CancellationToken token) => new(new FooResponse());
+				private static ValueTask<IFoo> HandleAsync(Query query, CancellationToken token) => new(new FooResponse());
+			}
+
+			[Handler]
+			[Behaviors(
+				typeof(UnmappedBehavior<,>),
+				typeof(FixedResponseBehavior<>)
+			)]
+			public static partial class OverrideHandler
+			{
+				public sealed record Query;
+
+				private static ValueTask<IFoo> HandleAsync(Query query, CancellationToken token) => new(new FooResponse());
 			}
 
 			public sealed class UnmappedBehavior<TRequest, TResponse> : Behavior<TRequest, IFoo> where TResponse : IFoo
+			{
+				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken token) => Next(request, token);
+			}
+
+			public sealed class DefaultBehavior<TRequest> : Behavior<TRequest, IFoo>
 			{
 				public override ValueTask<IFoo> HandleAsync(TRequest request, CancellationToken token) => Next(request, token);
 			}
@@ -303,19 +317,16 @@ public sealed class InvalidBehaviorsTests
 			new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["build_property.ImmediateHandlers_GenerateDebugFile"] = "true" }
 		);
 
-		var sources = result.Results.Single().GeneratedSources;
-		var handler = Assert.Single(sources, source => string.Equals(source.HintName, "IH.Dummy.QueryHandler.g.cs", StringComparison.Ordinal)).SourceText.ToString();
-		var services = Assert.Single(sources, source => string.Equals(source.HintName, "IH.ServiceCollectionExtensions.g.cs", StringComparison.Ordinal)).SourceText.ToString();
-		var report = Assert.Single(sources, source => string.Equals(source.HintName, "Debug.g.cs", StringComparison.Ordinal)).SourceText.ToString();
-		var origin = assemblyLevel ? "assembly" : "handler";
+		Assert.Equal(
+			[
+				"Immediate.Handlers.Generators/Immediate.Handlers.Generators.ImmediateHandlersGenerator/Debug.g.cs",
+				"Immediate.Handlers.Generators/Immediate.Handlers.Generators.ImmediateHandlersGenerator/IH.Dummy.DefaultHandler.g.cs",
+				"Immediate.Handlers.Generators/Immediate.Handlers.Generators.ImmediateHandlersGenerator/IH.Dummy.OverrideHandler.g.cs",
+				"Immediate.Handlers.Generators/Immediate.Handlers.Generators.ImmediateHandlersGenerator/IH.ServiceCollectionExtensions.g.cs",
+			],
+			result.GeneratedTrees.Select(t => t.FilePath.Replace('\\', '/'))
+		);
 
-		Assert.Contains("_fixedResponseBehavior.SetInnerHandler(_handleBehavior);", handler, StringComparison.Ordinal);
-		Assert.Contains("TryAddTransient(services, typeof(global::Dummy.FixedResponseBehavior<global::Dummy.QueryHandler.Query>));", handler, StringComparison.Ordinal);
-		Assert.DoesNotContain("UnmappedBehavior", handler, StringComparison.Ordinal);
-		Assert.Contains("global::Dummy.QueryHandler.AddHandlers(services, lifetime);", services, StringComparison.Ordinal);
-		Assert.Contains($"[USED] global::Dummy.FixedResponseBehavior<> ({origin})", report, StringComparison.Ordinal);
-		Assert.Contains($"[NOT USED] global::Dummy.UnmappedBehavior<,> ({origin})", report, StringComparison.Ordinal);
-		Assert.Contains("Each behavior type parameter must map directly to the request or response type.", report, StringComparison.Ordinal);
-		Assert.DoesNotContain("Pipeline generation aborted", report, StringComparison.Ordinal);
+		_ = await Utility.VerifyIgnoreCommonFile(result);
 	}
 }
