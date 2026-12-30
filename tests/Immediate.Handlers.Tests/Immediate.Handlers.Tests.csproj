@@ -44,6 +44,7 @@
 
   <ItemGroup Label="Security Dependency">
 	<PackageReference Include="System.Security.Cryptography.Pkcs" />
+	<PackageReference Include="System.Text.Json" PrivateAssets="all" Condition=" '$(TargetFramework)' == 'net8.0' " />
   </ItemGroup>
 
   <ItemGroup>
