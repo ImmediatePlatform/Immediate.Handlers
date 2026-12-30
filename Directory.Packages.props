@@ -11,7 +11,7 @@
 	<PackageVersion Include="Microsoft.CodeAnalysis.CSharp.CodeFix.Testing" Version="1.1.4" />
 	<PackageVersion Include="Microsoft.CodeAnalysis.CSharp.CodeRefactoring.Testing" Version="1.1.4" />
 	<PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
-	<PackageVersion Include="Scriban" Version="7.6.1" />
+	<PackageVersion Include="Scriban" Version="7.6.2" />
 	<PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.1" />
 	<PackageVersion Include="System.Threading.Tasks.Extensions" Version="4.6.3" />
 	<PackageVersion Include="Verify.SourceGenerators" Version="2.5.0" />
@@ -52,7 +52,8 @@
 	<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
 	<PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="8.10.0" />
 	<PackageVersion Include="Microsoft.Extensions.Logging" Version="8.0.1" />
-	<PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+	<PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+	<PackageVersion Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
   <!-- IH.Generators dependencies -->
